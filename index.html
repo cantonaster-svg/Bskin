@@ -1,0 +1,297 @@
+import React, { useState } from "react";
+import {
+  SafeAreaView,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  Pressable,
+  View,
+  Image,
+  Alert,
+  Platform,
+} from "react-native";
+
+export default function App() {
+  const [page, setPage] = useState("home");
+  const [photoUri, setPhotoUri] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
+
+  // ฟังก์ชันเปิดเลือกรูปหรือกล้องผ่านระบบเว็บมาตรฐาน (ใช้งานได้ทันทีโดยไม่ต้องติดตั้งแพ็กเกจ)
+  function handleImageInput(useCamera = false) {
+    if (Platform.OS !== "web" || typeof document === "undefined") {
+      Alert.alert(
+        "ไม่รองรับ",
+        "กรุณาเปิดใช้งานตัวอย่างผ่านเบราว์เซอร์บนมือถือ"
+      );
+      return;
+    }
+
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+
+    if (useCamera) {
+      input.setAttribute("capture", "environment");
+    }
+
+    input.style.display = "none";
+    document.body.appendChild(input);
+
+    const cleanup = () => {
+      if (input.parentNode) {
+        input.parentNode.removeChild(input);
+      }
+    };
+
+    input.onchange = (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) {
+        cleanup();
+        return;
+      }
+
+      if (!file.type.startsWith("image/")) {
+        Alert.alert("ไฟล์ไม่ถูกต้อง", "กรุณาเลือกไฟล์รูปภาพเท่านั้น");
+        cleanup();
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (uploadEvent) => {
+        if (typeof uploadEvent.target.result === "string") {
+          setPhotoUri(uploadEvent.target.result);
+          setConfirmed(false);
+          setPage("review");
+        }
+        cleanup();
+      };
+      reader.onerror = () => {
+        Alert.alert("เกิดข้อผิดพลาด", "ไม่สามารถอ่านไฟล์รูปภาพได้");
+        cleanup();
+      };
+
+      reader.readAsDataURL(file);
+    };
+
+    input.click();
+  }
+
+  function resetApp() {
+    setPhotoUri(null);
+    setConfirmed(false);
+    setPage("home");
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F4F7F3" />
+      <ScrollView contentContainerStyle={styles.container}>
+        <Text style={styles.brand}>ผิวดี</Text>
+
+        {page === "home" && (
+          <View style={styles.card}>
+            <Text style={styles.tag}>ผู้ช่วยดูแลผิวเบื้องต้น</Text>
+            <Text style={styles.title}>ประเมินผิวจากรูปภาพ</Text>
+            <Text style={styles.body}>
+              เลือกรูปในเครื่องหรือถ่ายใหม่ ระบบจะแสดงคำแนะนำการเตรียมภาพ
+              และให้คุณตรวจสอบความถูกต้องก่อนยืนยัน
+            </Text>
+            <Pressable style={styles.button} onPress={() => setPage("tips")}>
+              <Text style={styles.buttonText}>อ่านคำแนะนำก่อนเริ่ม</Text>
+            </Pressable>
+            <Text style={styles.note}>
+              ไม่ใช่เครื่องมือวินิจฉัยโรคทางการแพทย์
+            </Text>
+          </View>
+        )}
+
+        {page === "tips" && (
+          <View style={styles.card}>
+            <Text style={styles.tag}>คำแนะนำการถ่ายภาพ</Text>
+            <Text style={styles.title}>เตรียมภาพให้เห็นผิวชัดเจน</Text>
+
+            <Text style={styles.tip}>
+              1. ถ่ายในที่สว่างสม่ำเสมอ หลีกเลี่ยงแสงเงาจัด
+            </Text>
+            <Text style={styles.tip}>
+              2. หันหน้าตรงเข้ากล้อง ไม่ใช้ฟิลเตอร์หรือแต่งภาพ
+            </Text>
+            <Text style={styles.tip}>
+              3. ให้เห็นบริเวณผิวที่ต้องการดูแลชัดเจน
+            </Text>
+
+            <View style={styles.privacyBox}>
+              <Text style={styles.privacyText}>
+                นโยบายความเป็นส่วนตัว: รูปภาพจะถูกใช้เพื่อการประเมินเบื้องต้นเท่านั้น
+                และคุณสามารถลบข้อมูลได้ตลอดเวลา
+              </Text>
+            </View>
+
+            <Pressable
+              style={styles.button}
+              onPress={() => handleImageInput(false)}
+            >
+              <Text style={styles.buttonText}>เลือกรูปจากเครื่อง</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.button, styles.secondaryButton]}
+              onPress={() => handleImageInput(true)}
+            >
+              <Text style={styles.secondaryButtonText}>ถ่ายรูปใหม่</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.button, styles.secondaryButton]}
+              onPress={() => setPage("home")}
+            >
+              <Text style={styles.secondaryButtonText}>กลับหน้าหลัก</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {page === "review" && photoUri && (
+          <View style={styles.card}>
+            <Text style={styles.tag}>ตรวจสอบรูปและยืนยัน</Text>
+            <Text style={styles.title}>ยืนยันการใช้รูปนี้</Text>
+
+            <Image source={{ uri: photoUri }} style={styles.preview} />
+
+            <Pressable
+              onPress={() => setConfirmed(!confirmed)}
+              style={styles.confirmRow}
+            >
+              <View style={[styles.checkbox, confirmed && styles.checkboxOn]}>
+                {confirmed ? <Text style={styles.checkmark}>✓</Text> : null}
+              </View>
+              <Text style={styles.confirmText}>
+                ฉันตรวจสอบรูปและยินยอมให้ดำเนินการประเมิน
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={[styles.button, !confirmed && styles.disabledButton]}
+              disabled={!confirmed}
+              onPress={() => setPage("result")}
+            >
+              <Text style={styles.buttonText}>ยืนยันและดูผล</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.button, styles.secondaryButton]}
+              onPress={() => {
+                setPhotoUri(null);
+                setConfirmed(false);
+                setPage("tips");
+              }}
+            >
+              <Text style={styles.secondaryButtonText}>เลือกรูปใหม่</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {page === "result" && (
+          <View style={styles.card}>
+            <Text style={styles.tag}>ผลการประเมินเบื้องต้น</Text>
+            <Text style={styles.title}>ได้รับรูปภาพเรียบร้อย</Text>
+            <Text style={styles.body}>
+              ระบบได้รับภาพที่คุณยืนยันสิทธิ์แล้ว ในขั้นตอนจริงขั้นตอนนี้จะส่งภาพ
+              ไปยัง AI เพื่อวิเคราะห์สภาพผิวและแนะนำผลิตภัณฑ์ที่เหมาะสม
+            </Text>
+
+            <Text style={styles.note}>
+              หากมีอาการระคายเคืองรุนแรง ควรปรึกษาแพทย์ผิวหนัง
+            </Text>
+            <Pressable style={styles.button} onPress={resetApp}>
+              <Text style={styles.buttonText}>เริ่มต้นใหม่</Text>
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: "#F4F7F3" },
+  container: {
+    flexGrow: 1,
+    padding: 18,
+    paddingTop: 24,
+    maxWidth: 500,
+    alignSelf: "center",
+    width: "100%",
+  },
+  brand: {
+    color: "#347052",
+    fontSize: 20,
+    fontWeight: "800",
+    marginBottom: 14,
+  },
+  card: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: "#E3EBE4",
+  },
+  tag: { color: "#43815F", fontWeight: "700", fontSize: 13, marginBottom: 10 },
+  title: {
+    color: "#21382B",
+    fontSize: 25,
+    fontWeight: "800",
+    lineHeight: 34,
+    marginBottom: 12,
+  },
+  body: { color: "#53645A", fontSize: 15, lineHeight: 23, marginBottom: 12 },
+  tip: { color: "#53645A", fontSize: 14, lineHeight: 22, marginTop: 10 },
+  button: {
+    backgroundColor: "#347052",
+    padding: 15,
+    borderRadius: 12,
+    alignItems: "center",
+    marginTop: 14,
+  },
+  secondaryButton: { backgroundColor: "#EEF3EF", marginTop: 9 },
+  disabledButton: { opacity: 0.45 },
+  buttonText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
+  secondaryButtonText: {
+    color: "#347052",
+    fontWeight: "700",
+    fontSize: 15,
+  },
+  note: { color: "#7A867E", fontSize: 12, lineHeight: 18, marginTop: 14 },
+  privacyBox: {
+    backgroundColor: "#F1F7F2",
+    padding: 14,
+    borderRadius: 12,
+    marginTop: 16,
+  },
+  privacyText: { color: "#365C44", fontSize: 13, lineHeight: 20 },
+  preview: {
+    width: "100%",
+    height: 320,
+    borderRadius: 14,
+    backgroundColor: "#EEF2EE",
+    marginTop: 8,
+    marginBottom: 16,
+    resizeMode: "cover",
+  },
+  confirmRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 4,
+    marginBottom: 8,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderWidth: 1.5,
+    borderColor: "#9AA99E",
+    borderRadius: 6,
+    marginRight: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxOn: { backgroundColor: "#347052", borderColor: "#347052" },
+  checkmark: { color: "#FFFFFF", fontWeight: "800" },
+  confirmText: { flex: 1, color: "#405249", fontSize: 14, lineHeight: 20 },
+});
